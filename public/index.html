@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineXIA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      background-color: #ffffff;
+      color: #202124;
+    }
+    .material-symbols-outlined {
+      font-size: 20px;
+      vertical-align: middle;
+    }
+    .tab-btn {
+      border-bottom: 3px solid transparent;
+      color: #5f6368;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: #202124;
+      background-color: #f8f9fa;
+    }
+    .tab-btn.active {
+      color: #1a73e8;
+      border-bottom-color: #1a73e8;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#f8f9fa]">
+
+  <!-- Header Minimalista estilo Google -->
+  <header class="bg-white border-b border-[#dadce0] sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Logo -->
+      <button onclick="cambiarTab('explorar')" class="flex items-center gap-2 text-left focus:outline-none">
+        <span class="material-symbols-outlined text-[#1a73e8]" style="font-size: 28px;">movie</span>
+        <span class="text-xl font-medium tracking-tight text-[#202124]">
+          Cine<span class="text-[#1a73e8] font-bold">X</span><span class="text-[#ea4335] font-bold">I</span><span class="text-[#34a853] font-bold">A</span>
+        </span>
+      </button>
+
+      <!-- Buscador Pill -->
+      <div class="flex-1 max-w-md hidden sm:block">
+        <div class="flex items-center bg-[#f1f3f4] focus-within:bg-white focus-within:shadow-sm border border-transparent focus-within:border-[#dadce0] rounded-full px-4 py-2 transition">
+          <span class="material-symbols-outlined text-[#5f6368] mr-2" style="font-size: 18px;">search</span>
+          <input
+            id="buscadorInput"
+            type="text"
+            oninput="renderizarCatalogo()"
+            placeholder="Buscar película, director o categoría..."
+            class="bg-transparent w-full text-sm text-[#202124] placeholder-[#5f6368] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Área de Cuenta / Login -->
+      <div id="zonaCuenta"></div>
+    </div>
+
+    <!-- Barra de Pestañas -->
+    <nav class="max-w-6xl mx-auto px-4 flex items-center gap-2 overflow-x-auto text-sm">
+      <button onclick="cambiarTab('explorar')" id="tab-explorar" class="tab-btn active px-4 py-3 flex items-center gap-1.5 whitespace-nowrap">
+        <span class="material-symbols-outlined" style="font-size: 18px;">local_movies</span>
+        Explorar
+      </button>
+      <button onclick="cambiarTab('rentas')" id="tab-rentas" class="tab-btn px-4 py-3 flex items-center gap-1.5 whitespace-nowrap">
+        <span class="material-symbols-outlined" style="font-size: 18px;">receipt_long</span>
+        Mis Rentas
+      </button>
+      <button onclick="cambiarTab('notificaciones')" id="tab-notificaciones" class="tab-btn px-4 py-3 flex items-center gap-1.5 whitespace-nowrap">
+        <span class="material-symbols-outlined" style="font-size: 18px;">notifications</span>
+        Notificaciones
+        <span id="badgeNotifCount" class="hidden text-[11px] bg-[#1a73e8] text-white px-1.5 py-0.2 rounded-full">0</span>
+      </button>
+      <button onclick="cambiarTab('admin')" id="tab-admin" class="hidden tab-btn px-4 py-3 flex items-center gap-1.5 whitespace-nowrap">
+        <span class="material-symbols-outlined" style="font-size: 18px;">admin_panel_settings</span>
+        Agregar Película
+      </button>
+    </nav>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL POR PESTAÑAS -->
+  <main class="max-w-6xl mx-auto w-full px-4 py-8 flex-1">
+
+    <!-- VISTA 1: EXPLORAR CATÁLOGO -->
+    <section id="vista-explorar" class="space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div id="chipsCategorias" class="flex flex-wrap gap-2"></div>
+        <span id="contadorPeliculas" class="text-xs text-[#5f6368]"></span>
+      </div>
+
+      <div id="catalogoGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6"></div>
+    </section>
+
+    <!-- VISTA 2: MIS RENTAS (SQL) -->
+    <section id="vista-rentas" class="hidden max-w-3xl mx-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-medium text-[#202124]">Mis Rentas y Pagos</h2>
+          <p class="text-xs text-[#5f6368]">Registros transaccionales almacenados en Supabase (PostgreSQL)</p>
+        </div>
+        <span class="text-xs bg-[#e6f4ea] text-[#137333] px-3 py-1 rounded-full font-medium">Motor SQL</span>
+      </div>
+      <div id="listaRentas" class="space-y-3"></div>
+    </section>
+
+    <!-- VISTA 3: NOTIFICACIONES E HISTORIAL (NoSQL) -->
+    <section id="vista-notificaciones" class="hidden max-w-3xl mx-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-medium text-[#202124]">Actividad y Notificaciones</h2>
+          <p class="text-xs text-[#5f6368]">Documentos anidados en tiempo real desde Firebase Firestore</p>
+        </div>
+        <span class="text-xs bg-[#fef7e0] text-[#b06000] px-3 py-1 rounded-full font-medium">Motor NoSQL</span>
+      </div>
+      <div id="listaNotificaciones" class="space-y-3"></div>
+    </section>
+
+    <!-- VISTA 4: AGREGAR PELÍCULA (Solo Rol Admin) -->
+    <section id="vista-admin" class="hidden max-w-3xl mx-auto space-y-6">
+      <div class="bg-white border border-[#dadce0] rounded-2xl p-6 space-y-4">
+        <div>
+          <h2 class="text-lg font-medium text-[#202124]">Publicar Nueva Película</h2>
+          <p class="text-xs text-[#5f6368]">Inserta los datos base en Supabase y crea su documento social en Firestore</p>
+        </div>
+
+        <form onsubmit="crearPelicula(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <input id="pTitulo" required placeholder="Título" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pDirector" required placeholder="Director" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pAnio" type="number" required placeholder="Año (ej. 2026)" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pDuracion" type="number" required placeholder="Duración min (ej. 130)" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pPrecio" type="number" step="0.01" required placeholder="Precio renta MXN" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pClasificacion" placeholder="Clasificación (ej. A, B, B15, C)" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pPortada" required placeholder="URL de portada (.jpg)" class="sm:col-span-2 border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pEtiquetas" placeholder="Categorías Firestore (ej. Acción, 4K HDR)" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <input id="pAudio" placeholder="Idiomas audio (ej. Español Latino, Inglés)" class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm" />
+          <div class="sm:col-span-2 flex justify-end">
+            <button type="submit" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium rounded-full px-6 py-2.5 text-sm transition">
+              Guardar en Ambas Bases
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DE EDITAR PELÍCULA (Solo Admin - SQL + NoSQL) -->
+  <div id="modalEditarPelicula" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto border border-[#dadce0]">
+      <div class="flex justify-between items-center">
+        <div>
+          <span class="text-[11px] font-medium bg-[#e8f0fe] text-[#1a73e8] px-2.5 py-0.5 rounded-full">Edición Híbrida (SQL + NoSQL)</span>
+          <h3 class="text-lg font-medium text-[#202124] mt-1">Editar Detalles de Película</h3>
+        </div>
+        <button onclick="cerrarModalEditar()" class="w-8 h-8 rounded-full hover:bg-[#f1f3f4] flex items-center justify-center text-[#5f6368]">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form onsubmit="guardarEdicionPelicula(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <input type="hidden" id="editId" />
+
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] text-[#5f6368] mb-1">Título (Supabase SQL)</label>
+          <input id="editTitulo" required class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-[#5f6368] mb-1">Director (SQL)</label>
+          <input id="editDirector" required class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-[#5f6368] mb-1">Año (SQL)</label>
+          <input id="editAnio" type="number" required class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-[#5f6368] mb-1">Duración min (SQL)</label>
+          <input id="editDuracion" type="number" required class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-[#5f6368] mb-1">Precio Renta MXN (SQL)</label>
+          <input id="editPrecio" type="number" step="0.01" required class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] text-[#5f6368] mb-1">URL de Portada (SQL)</label>
+          <input id="editPortada" required class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div class="sm:col-span-2 pt-2 border-t border-[#dadce0]">
+          <p class="text-xs font-medium text-[#b06000] mb-2">Metadatos Flexibles (Firebase Firestore)</p>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] text-[#5f6368] mb-1">Categorías / Etiquetas (separadas por coma)</label>
+          <input id="editEtiquetas" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-[#5f6368] mb-1">Clasificación</label>
+          <select id="editClasificacion" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="AA">AA (Todo público infantil)</option>
+            <option value="A">A (Todo público)</option>
+            <option value="B">B (Mayores de 12 años)</option>
+            <option value="B15">B15 (Mayores de 15 años)</option>
+            <option value="C">C (Adultos 18+)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-[#5f6368] mb-1">Idiomas de Audio (coma)</label>
+          <input id="editAudio" placeholder="Español Latino, Inglés" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-3">
+          <button type="button" onclick="cerrarModalEditar()" class="px-4 py-2 rounded-full text-sm text-[#5f6368] hover:bg-[#f1f3f4]">
+            Cancelar
+          </button>
+          <button type="submit" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium px-6 py-2 rounded-full text-sm transition">
+            Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE INICIO DE SESIÓN Y REGISTRO -->
+  <div id="modalAuth" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl shadow-xl max-w-md w-full p-7 border border-[#dadce0] relative max-h-[92vh] overflow-y-auto">
+      <button onclick="cerrarModalAuth()" class="absolute top-5 right-5 w-8 h-8 rounded-full hover:bg-[#f1f3f4] flex items-center justify-center text-[#5f6368]">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+
+      <div class="text-center space-y-1 mb-5">
+        <div class="text-2xl font-medium text-[#202124]">
+          Cine<span class="text-[#1a73e8] font-bold">X</span><span class="text-[#ea4335] font-bold">I</span><span class="text-[#34a853] font-bold">A</span>
+        </div>
+        <h3 id="authTitulo" class="text-xl font-normal text-[#202124]">Iniciar sesión</h3>
+        <p id="authSubtitulo" class="text-xs text-[#5f6368]">Usa tu cuenta vinculada a Supabase y Firestore</p>
+      </div>
+
+      <!-- Formulario Login -->
+      <form id="formLogin" onsubmit="procesarLogin(event)" class="space-y-3.5">
+        <input id="loginEmail" type="email" required placeholder="Correo electrónico" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-4 py-2.5 text-sm" />
+        <input id="loginPass" type="password" required placeholder="Contraseña" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-4 py-2.5 text-sm" />
+        <p id="authError" class="hidden text-xs text-[#d93025]"></p>
+
+        <div class="flex items-center justify-between pt-1">
+          <button type="button" onclick="alternarModoAuth('registro')" class="text-sm font-medium text-[#1a73e8] hover:underline">
+            Crear cuenta
+          </button>
+          <button type="submit" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium px-6 py-2 rounded-full text-sm transition">
+            Iniciar sesión
+          </button>
+        </div>
+
+        <!-- Panel de Acceso Directo con 1 Clic -->
+        <div class="pt-4 border-t border-[#dadce0] space-y-2">
+          <p class="text-[11px] font-medium text-[#5f6368] uppercase tracking-wider">Acceso rápido (1 clic para entrar directo):</p>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button type="button" onclick="iniciarSesionRapida('admin@cinecloud.com', 'admin123')" class="flex items-center justify-between px-3 py-2 rounded-xl border border-[#dadce0] hover:bg-[#fce8e6]/40 text-left transition">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#d93025] text-white text-[11px] font-bold flex items-center justify-center">A</span>
+                <div>
+                  <p class="text-xs font-medium text-[#202124]">Armando Admin</p>
+                  <p class="text-[10px] text-[#5f6368]">admin@cinecloud.com</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-medium bg-[#fce8e6] text-[#c5221f] px-2 py-0.5 rounded-full">Admin</span>
+            </button>
+
+            <button type="button" onclick="iniciarSesionRapida('lucero@cinecloud.com', 'cliente123')" class="flex items-center justify-between px-3 py-2 rounded-xl border border-[#dadce0] hover:bg-[#e8f0fe]/50 text-left transition">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#1a73e8] text-white text-[11px] font-bold flex items-center justify-center">L</span>
+                <div>
+                  <p class="text-xs font-medium text-[#202124]">Lucero Cliente</p>
+                  <p class="text-[10px] text-[#5f6368]">lucero@cinecloud.com</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-medium bg-[#e8f0fe] text-[#1a73e8] px-2 py-0.5 rounded-full">Cliente</span>
+            </button>
+
+            <button type="button" onclick="iniciarSesionRapida('carlos@cinecloud.com', 'cliente123')" class="flex items-center justify-between px-3 py-2 rounded-xl border border-[#dadce0] hover:bg-[#e8f0fe]/50 text-left transition">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#1e8e3e] text-white text-[11px] font-bold flex items-center justify-center">C</span>
+                <div>
+                  <p class="text-xs font-medium text-[#202124]">Carlos Mendoza</p>
+                  <p class="text-[10px] text-[#5f6368]">carlos@cinecloud.com</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-medium bg-[#e6f4ea] text-[#137333] px-2 py-0.5 rounded-full">Cliente</span>
+            </button>
+
+            <button type="button" onclick="iniciarSesionRapida('sofia@cinecloud.com', 'cliente123')" class="flex items-center justify-between px-3 py-2 rounded-xl border border-[#dadce0] hover:bg-[#e8f0fe]/50 text-left transition">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#9334e6] text-white text-[11px] font-bold flex items-center justify-center">S</span>
+                <div>
+                  <p class="text-xs font-medium text-[#202124]">Sofía Ramírez</p>
+                  <p class="text-[10px] text-[#5f6368]">sofia@cinecloud.com</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-medium bg-[#f3e8fd] text-[#7627bb] px-2 py-0.5 rounded-full">Cliente</span>
+            </button>
+
+            <button type="button" onclick="iniciarSesionRapida('diego@cinecloud.com', 'cliente123')" class="flex items-center justify-between px-3 py-2 rounded-xl border border-[#dadce0] hover:bg-[#e8f0fe]/50 text-left transition">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-[#e37400] text-white text-[11px] font-bold flex items-center justify-center">D</span>
+                <div>
+                  <p class="text-xs font-medium text-[#202124]">Diego Torres</p>
+                  <p class="text-[10px] text-[#5f6368]">diego@cinecloud.com</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-medium bg-[#fef7e0] text-[#b06000] px-2 py-0.5 rounded-full">Cliente</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Formulario Registro -->
+      <form id="formRegistro" onsubmit="procesarRegistro(event)" class="hidden space-y-4">
+        <input id="regNombre" type="text" required placeholder="Nombre completo" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-4 py-3 text-sm" />
+        <input id="regEmail" type="email" required placeholder="Correo electrónico" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-4 py-3 text-sm" />
+        <input id="regPass" type="password" required minlength="4" placeholder="Contraseña (mínimo 4 caracteres)" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-4 py-3 text-sm" />
+        
+        <div>
+          <label class="block text-xs text-[#5f6368] mb-1">Tipo de cuenta (Permisos RBAC):</label>
+          <select id="regRol" class="w-full border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm bg-white">
+            <option value="cliente">Cliente (Rentar películas y publicar reseñas)</option>
+            <option value="admin">Administrador (Control total del catálogo)</option>
+          </select>
+        </div>
+
+        <p id="regError" class="hidden text-xs text-[#d93025]"></p>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="alternarModoAuth('login')" class="text-sm font-medium text-[#1a73e8] hover:underline">
+            Ya tengo cuenta
+          </button>
+          <button type="submit" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium px-6 py-2.5 rounded-full text-sm transition">
+            Registrarme
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE DETALLE DE PELÍCULA (Renta + Reseñas) -->
+  <div id="modalDetalle" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl shadow-xl max-w-lg w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto border border-[#dadce0]">
+      
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <h3 id="mTitulo" class="text-xl font-medium text-[#202124]"></h3>
+          <p id="mInfo" class="text-xs text-[#5f6368] mt-0.5"></p>
+          <p id="mDetallesExtra" class="text-[11px] text-[#1a73e8] font-medium mt-1"></p>
+          <div id="mEtiquetas" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+        <button onclick="cerrarModal()" class="w-8 h-8 rounded-full hover:bg-[#f1f3f4] flex items-center justify-center text-[#5f6368]">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- Bloque Renta -->
+      <div id="bloqueRentaModal" class="bg-[#f8f9fa] p-4 rounded-2xl border border-[#dadce0] space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-[#202124]">Renta digital por 48 horas</span>
+          <span id="mPrecioModal" class="text-base font-bold text-[#1a73e8]"></span>
+        </div>
+        <div class="flex gap-2">
+          <select id="mMetodoPago" class="bg-white border border-[#dadce0] rounded-lg px-3 py-2 text-sm flex-1 focus:outline-none">
+            <option value="tarjeta">Tarjeta de Crédito / Débito</option>
+            <option value="paypal">PayPal</option>
+            <option value="transferencia">Transferencia</option>
+          </select>
+          <button onclick="procesarRenta()" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium px-5 py-2 rounded-full text-sm transition">
+            Rentar
+          </button>
+        </div>
+      </div>
+
+      <!-- Aviso si no ha iniciado sesión -->
+      <div id="avisoSinSesion" class="hidden bg-[#f8f9fa] border border-[#dadce0] p-4 rounded-2xl flex items-center justify-between gap-3">
+        <p class="text-xs text-[#5f6368]">Inicia sesión para rentar esta película o escribir una reseña.</p>
+        <button onclick="cerrarModal(); abrirModalAuth('login');" class="bg-[#1a73e8] text-white text-xs font-medium px-4 py-2 rounded-full whitespace-nowrap">
+          Iniciar sesión
+        </button>
+      </div>
+
+      <!-- Reseñas -->
+      <div class="space-y-3">
+        <p class="text-sm font-medium text-[#202124]">Reseñas de usuarios</p>
+        <div id="mListaResenas" class="space-y-2 max-h-40 overflow-y-auto"></div>
+
+        <form id="formResenaModal" onsubmit="enviarResena(event)" class="pt-3 border-t border-[#dadce0] flex gap-2">
+          <select id="rPuntuacion" class="bg-white border border-[#dadce0] rounded-lg px-2.5 py-2 text-sm">
+            <option value="5">5 ★</option>
+            <option value="4">4 ★</option>
+            <option value="3">3 ★</option>
+            <option value="2">2 ★</option>
+            <option value="1">1 ★</option>
+          </select>
+          <input id="rComentario" required placeholder="Escribe una reseña..." class="border border-[#dadce0] focus:border-[#1a73e8] focus:outline-none rounded-full px-4 py-2 text-sm flex-1" />
+          <button type="submit" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white px-4 py-2 rounded-full text-sm font-medium">
+            Enviar
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast discreto -->
+  <div id="toastGoogle" class="hidden fixed bottom-5 left-5 bg-[#202124] text-white text-sm px-4 py-3 rounded-lg shadow-lg z-50">
+    <span id="toastTexto"></span>
+  </div>
+
+  <script>
+    let usuarioActual = JSON.parse(localStorage.getItem('cinexia_user')) || null;
+    let peliculasCache = [];
+    let categoriaActiva = 'Todas';
+    let peliculaSeleccionada = null;
+
+    function mostrarToast(msg) {
+      const t = document.getElementById('toastGoogle');
+      document.getElementById('toastTexto').textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    function cambiarTab(tab) {
+      ['explorar', 'rentas', 'notificaciones', 'admin'].forEach(nombre => {
+        document.getElementById(`vista-${nombre}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-${nombre}`);
+        if (btn) btn.classList.remove('active');
+      });
+
+      document.getElementById(`vista-${tab}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tab}`);
+      if (activeBtn) activeBtn.classList.add('active');
+    }
+
+    function actualizarUIUsuario() {
+      const zona = document.getElementById('zonaCuenta');
+      const tabAdmin = document.getElementById('tab-admin');
+
+      if (!usuarioActual) {
+        tabAdmin.classList.add('hidden');
+        zona.innerHTML = `
+          <button onclick="abrirModalAuth('login')" class="bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-medium px-5 py-2 rounded-full transition">
+            Iniciar sesión
+          </button>
+        `;
+      } else {
+        const esAdmin = usuarioActual.rol === 'admin';
+        if (esAdmin) tabAdmin.classList.remove('hidden');
+        else tabAdmin.classList.add('hidden');
+
+        const inicial = usuarioActual.nombre.charAt(0).toUpperCase();
+        zona.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="text-right hidden sm:block">
+              <p class="text-xs font-medium text-[#202124]">${usuarioActual.nombre}</p>
+              <p class="text-[11px] text-[#5f6368] capitalize">${usuarioActual.rol} • ID ${usuarioActual.id}</p>
+            </div>
+            <div class="w-8 h-8 rounded-full ${esAdmin ? 'bg-[#d93025]' : 'bg-[#1a73e8]'} text-white text-xs font-bold flex items-center justify-center">
+              ${inicial}
+            </div>
+            <button onclick="cerrarSesion()" title="Cerrar sesión" class="text-xs text-[#5f6368] hover:text-[#202124] border border-[#dadce0] px-3 py-1.5 rounded-full">
+              Salir
+            </button>
+          </div>
+        `;
+      }
+
+      renderizarCatalogo();
+      cargarPerfilHibrido();
+    }
+
+    function abrirModalAuth(modo = 'login') {
+      alternarModoAuth(modo);
+      document.getElementById('modalAuth').classList.remove('hidden');
+    }
+
+    function cerrarModalAuth() {
+      document.getElementById('modalAuth').classList.add('hidden');
+      document.getElementById('authError').classList.add('hidden');
+      document.getElementById('regError').classList.add('hidden');
+    }
+
+    function alternarModoAuth(modo) {
+      if (modo === 'registro') {
+        document.getElementById('formLogin').classList.add('hidden');
+        document.getElementById('formRegistro').classList.remove('hidden');
+        document.getElementById('authTitulo').textContent = 'Crear cuenta';
+        document.getElementById('authSubtitulo').textContent = 'Se registrará en Supabase y creará su perfil en Firestore';
+      } else {
+        document.getElementById('formRegistro').classList.add('hidden');
+        document.getElementById('formLogin').classList.remove('hidden');
+        document.getElementById('authTitulo').textContent = 'Iniciar sesión';
+        document.getElementById('authSubtitulo').textContent = 'Usa tu cuenta de CineXIA';
+      }
+    }
+
+    // Inicio de sesión inmediato en 1 clic
+    async function iniciarSesionRapida(email, password) {
+      const errBox = document.getElementById('authError');
+      errBox.classList.add('hidden');
+
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.error || 'Error al iniciar sesión (verifica que el usuario exista en Supabase)';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      usuarioActual = data;
+      localStorage.setItem('cinexia_user', JSON.stringify(usuarioActual));
+      cerrarModalAuth();
+      actualizarUIUsuario();
+      mostrarToast(`Sesión iniciada como ${usuarioActual.nombre}`);
+    }
+
+    async function procesarLogin(e) {
+      e.preventDefault();
+      await iniciarSesionRapida(
+        document.getElementById('loginEmail').value,
+        document.getElementById('loginPass').value
+      );
+    }
+
+    async function procesarRegistro(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('regError');
+      errBox.classList.add('hidden');
+
+      const res = await fetch('/api/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: document.getElementById('regNombre').value,
+          email: document.getElementById('regEmail').value,
+          password: document.getElementById('regPass').value,
+          rol: document.getElementById('regRol').value
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.error || 'Error al registrar';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      usuarioActual = data;
+      localStorage.setItem('cinexia_user', JSON.stringify(usuarioActual));
+      cerrarModalAuth();
+      actualizarUIUsuario();
+      mostrarToast('Cuenta creada en Supabase y vinculada a Firestore');
+    }
+
+    function cerrarSesion() {
+      usuarioActual = null;
+      localStorage.removeItem('cinexia_user');
+      cambiarTab('explorar');
+      actualizarUIUsuario();
+      mostrarToast('Sesión cerrada');
+    }
+
+    async function cargarCatalogo() {
+      const res = await fetch('/api/peliculas');
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        peliculasCache = data;
+        generarChipsCategorias();
+        renderizarCatalogo();
+      }
+    }
+
+    function generarChipsCategorias() {
+      const tags = new Set(['Todas']);
+      peliculasCache.forEach(p => (p.nosql?.etiquetas || []).forEach(t => tags.add(t)));
+
+      document.getElementById('chipsCategorias').innerHTML = Array.from(tags).map(tag => `
+        <button
+          onclick="categoriaActiva = '${tag}'; generarChipsCategorias(); renderizarCatalogo();"
+          class="px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
+            tag === categoriaActiva
+              ? 'bg-[#202124] text-white'
+              : 'bg-white text-[#5f6368] border border-[#dadce0] hover:bg-[#f1f3f4]'
+          }"
+        >
+          ${tag}
+        </button>
+      `).join('');
+    }
+
+    function renderizarCatalogo() {
+      const q = (document.getElementById('buscadorInput')?.value || '').toLowerCase().trim();
+      const filtradas = peliculasCache.filter(p => {
+        const tags = p.nosql?.etiquetas || [];
+        const matchCat = categoriaActiva === 'Todas' || tags.includes(categoriaActiva);
+        const matchText = !q || p.titulo.toLowerCase().includes(q) || p.director.toLowerCase().includes(q) || tags.some(t => t.toLowerCase().includes(q));
+        return matchCat && matchText;
+      });
+
+      document.getElementById('contadorPeliculas').textContent = `Mostrando ${filtradas.length} de ${peliculasCache.length} películas`;
+
+      const esAdmin = usuarioActual?.rol === 'admin';
+      const grid = document.getElementById('catalogoGrid');
+
+      grid.innerHTML = filtradas.map(p => {
+        const resenas = p.nosql?.resenas || [];
+        const rating = resenas.length
+          ? (resenas.reduce((a, r) => a + Number(r.puntuacion), 0) / resenas.length).toFixed(1)
+          : '—';
+
+        // Categorías visibles en cada tarjeta (desde Firestore)
+        const badgesCategorias = (p.nosql?.etiquetas || []).slice(0, 3).map(tag =>
+          `<span class="text-[10px] bg-[#f1f3f4] text-[#5f6368] px-2 py-0.5 rounded-md font-medium">${tag}</span>`
+        ).join(' ');
+
+        return `
+          <div class="bg-white border border-[#dadce0] rounded-2xl overflow-hidden hover:shadow-md transition flex flex-col">
+            <div onclick="abrirModal(${p.id})" class="cursor-pointer relative group">
+              <img
+                src="${p.url_portada}"
+                alt="${p.titulo}"
+                onerror="this.src='https://placehold.co/500x750/202124/ffffff?text=CineXIA'"
+                class="h-72 w-full object-cover group-hover:opacity-95 transition"
+              />
+              <span class="absolute top-3 right-3 bg-white/95 text-[#202124] text-xs font-medium px-2.5 py-1 rounded-full shadow-sm">
+                $${p.precio_renta}
+              </span>
+            </div>
+
+            <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+              <div onclick="abrirModal(${p.id})" class="cursor-pointer space-y-1.5">
+                <h3 class="font-medium text-sm text-[#202124] line-clamp-1">${p.titulo}</h3>
+                <div class="flex items-center justify-between text-xs text-[#5f6368]">
+                  <span>${p.anio} • ${p.duracion_min} min</span>
+                  <span class="flex items-center gap-0.5"><span class="text-[#fbbc04]">★</span> ${rating}</span>
+                </div>
+                <div class="flex flex-wrap gap-1 pt-1">
+                  ${badgesCategorias}
+                </div>
+              </div>
+
+              ${esAdmin
+                ? `<div class="flex gap-2 pt-2 border-t border-[#f1f3f4]">
+                     <button onclick="abrirModalEditar(${p.id})" class="flex-1 text-xs text-[#1a73e8] hover:bg-[#e8f0fe] py-1.5 rounded-lg transition font-medium flex items-center justify-center gap-1">
+                       <span class="material-symbols-outlined" style="font-size: 15px;">edit</span>
+                       Editar
+                     </button>
+                     <button onclick="eliminarPelicula(${p.id})" class="flex-1 text-xs text-[#d93025] hover:bg-[#fce8e6] py-1.5 rounded-lg transition font-medium flex items-center justify-center gap-1">
+                       <span class="material-symbols-outlined" style="font-size: 15px;">delete</span>
+                       Eliminar
+                     </button>
+                   </div>`
+                : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function abrirModalEditar(peliculaId) {
+      const peli = peliculasCache.find(p => p.id === peliculaId);
+      if (!peli) return;
+
+      document.getElementById('editId').value = peli.id;
+      document.getElementById('editTitulo').value = peli.titulo;
+      document.getElementById('editDirector').value = peli.director;
+      document.getElementById('editAnio').value = peli.anio;
+      document.getElementById('editDuracion').value = peli.duracion_min;
+      document.getElementById('editPrecio').value = peli.precio_renta;
+      document.getElementById('editPortada').value = peli.url_portada;
+
+      document.getElementById('editEtiquetas').value = (peli.nosql?.etiquetas || []).join(', ');
+      document.getElementById('editClasificacion').value = peli.nosql?.detalles_extra?.clasificacion || 'B';
+      document.getElementById('editAudio').value = (peli.nosql?.detalles_extra?.audio || ['Español Latino', 'Inglés']).join(', ');
+
+      document.getElementById('modalEditarPelicula').classList.remove('hidden');
+    }
+
+    function cerrarModalEditar() {
+      document.getElementById('modalEditarPelicula').classList.add('hidden');
+    }
+
+    async function guardarEdicionPelicula(e) {
+      e.preventDefault();
+      if (usuarioActual?.rol !== 'admin') return;
+
+      const id = document.getElementById('editId').value;
+      const etiquetas = document.getElementById('editEtiquetas').value.split(',').map(s => s.trim()).filter(Boolean);
+      const audio = document.getElementById('editAudio').value.split(',').map(s => s.trim()).filter(Boolean);
+
+      const res = await fetch(`/api/peliculas/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          titulo: document.getElementById('editTitulo').value,
+          director: document.getElementById('editDirector').value,
+          anio: Number(document.getElementById('editAnio').value),
+          duracion_min: Number(document.getElementById('editDuracion').value),
+          precio_renta: Number(document.getElementById('editPrecio').value),
+          url_portada: document.getElementById('editPortada').value,
+          etiquetas,
+          clasificacion: document.getElementById('editClasificacion').value,
+          audio
+        })
+      });
+
+      if (res.ok) {
+        cerrarModalEditar();
+        await cargarCatalogo();
+        mostrarToast('Película actualizada en Supabase y Firestore');
+      } else {
+        mostrarToast('Error al actualizar película');
+      }
+    }
+
+    async function cargarPerfilHibrido() {
+      const divRentas = document.getElementById('listaRentas');
+      const divNotif = document.getElementById('listaNotificaciones');
+      const badgeNotif = document.getElementById('badgeNotifCount');
+
+      if (!usuarioActual) {
+        badgeNotif.classList.add('hidden');
+        const msgInvitado = `
+          <div class="bg-white border border-[#dadce0] rounded-2xl p-8 text-center space-y-3">
+            <p class="text-sm text-[#5f6368]">Inicia sesión para consultar tus rentas y notificaciones.</p>
+            <button onclick="abrirModalAuth('login')" class="bg-[#1a73e8] text-white text-xs font-medium px-5 py-2.5 rounded-full">
+              Iniciar sesión o registrarse
+            </button>
+          </div>`;
+        divRentas.innerHTML = msgInvitado;
+        divNotif.innerHTML = msgInvitado;
+        return;
+      }
+
+      const res = await fetch(`/api/usuario/${usuarioActual.id}/perfil`);
+      const data = await res.json();
+
+      if (!data.rentas?.length) {
+        divRentas.innerHTML = `<div class="bg-white border border-[#dadce0] rounded-2xl p-6 text-sm text-[#5f6368]">Aún no tienes películas rentadas.</div>`;
+      } else {
+        divRentas.innerHTML = data.rentas.map(r => {
+          const tituloSafe = (r.peliculas?.titulo || 'Película').replace(/'/g, "\\'");
+          return `
+            <div class="bg-white border border-[#dadce0] rounded-2xl p-4 flex items-center justify-between gap-4">
+              <div>
+                <p class="font-medium text-sm text-[#202124]">${r.peliculas?.titulo || 'Película #' + r.pelicula_id}</p>
+                <p class="text-xs text-[#5f6368] mt-0.5">
+                  $${r.pagos?.monto || 0} MXN (${r.pagos?.metodo_pago || 'N/A'}) •
+                  <span class="${r.estado === 'activa' ? 'text-[#137333]' : 'text-[#5f6368]'} font-medium uppercase">${r.estado}</span>
+                </p>
+              </div>
+              ${r.estado === 'activa'
+                ? `<button onclick="expirarRenta(${r.id}, '${tituloSafe}')" class="text-xs font-medium text-[#1a73e8] hover:bg-[#e8f0fe] px-3.5 py-1.5 rounded-full transition">
+                     Finalizar
+                   </button>`
+                : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      const notifs = (data.actividad?.notificaciones || []).slice().reverse();
+      if (notifs.length) {
+        badgeNotif.textContent = notifs.length;
+        badgeNotif.classList.remove('hidden');
+      } else {
+        badgeNotif.classList.add('hidden');
+      }
+
+      if (!notifs.length) {
+        divNotif.innerHTML = `<div class="bg-white border border-[#dadce0] rounded-2xl p-6 text-sm text-[#5f6368]">Sin notificaciones recientes.</div>`;
+      } else {
+        divNotif.innerHTML = notifs.map(n => `
+          <div class="bg-white border border-[#dadce0] rounded-2xl p-4">
+            <p class="text-sm text-[#202124]">${n.mensaje}</p>
+            <p class="text-[11px] text-[#5f6368] mt-1">${new Date(n.fecha).toLocaleString()}</p>
+          </div>
+        `).join('');
+      }
+    }
+
+    function abrirModal(peliculaId) {
+      peliculaSeleccionada = peliculasCache.find(p => p.id === peliculaId);
+      document.getElementById('mTitulo').textContent = peliculaSeleccionada.titulo;
+      document.getElementById('mInfo').textContent = `${peliculaSeleccionada.director} • ${peliculaSeleccionada.anio} • ${peliculaSeleccionada.duracion_min} min`;
+      document.getElementById('mPrecioModal').textContent = `$${peliculaSeleccionada.precio_renta} MXN`;
+
+      const extra = peliculaSeleccionada.nosql?.detalles_extra || {};
+      const clasif = extra.clasificacion || 'B';
+      const audios = (extra.audio || ['Español']).join(', ');
+      document.getElementById('mDetallesExtra').textContent = `Clasificación: ${clasif} • Audio: ${audios}`;
+
+      document.getElementById('mEtiquetas').innerHTML = (peliculaSeleccionada.nosql?.etiquetas || []).map(t =>
+        `<span class="text-[11px] bg-[#f1f3f4] text-[#5f6368] px-2.5 py-0.5 rounded-full">${t}</span>`
+      ).join('');
+
+      if (usuarioActual) {
+        document.getElementById('bloqueRentaModal').classList.remove('hidden');
+        document.getElementById('formResenaModal').classList.remove('hidden');
+        document.getElementById('avisoSinSesion').classList.add('hidden');
+      } else {
+        document.getElementById('bloqueRentaModal').classList.add('hidden');
+        document.getElementById('formResenaModal').classList.add('hidden');
+        document.getElementById('avisoSinSesion').classList.remove('hidden');
+      }
+
+      const resenas = peliculaSeleccionada.nosql?.resenas || [];
+      document.getElementById('mListaResenas').innerHTML = resenas.length
+        ? resenas.map(r => `
+            <div class="bg-[#f8f9fa] p-3 rounded-xl text-xs">
+              <div class="flex justify-between font-medium text-[#202124]">
+                <span>${r.usuario_nombre}</span>
+                <span class="text-[#fbbc04]">${'★'.repeat(r.puntuacion)}</span>
+              </div>
+              <p class="text-[#5f6368] mt-1">${r.comentario}</p>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-[#5f6368]">Sé el primero en comentar.</p>';
+
+      document.getElementById('modalDetalle').classList.remove('hidden');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalDetalle').classList.add('hidden');
+    }
+
+    async function procesarRenta() {
+      if (!usuarioActual) return;
+      await fetch('/api/rentar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usuario_id: usuarioActual.id,
+          pelicula_id: peliculaSeleccionada.id,
+          titulo: peliculaSeleccionada.titulo,
+          precio: peliculaSeleccionada.precio_renta,
+          metodo_pago: document.getElementById('mMetodoPago').value
+        })
+      });
+      cerrarModal();
+      cargarPerfilHibrido();
+      mostrarToast('Renta confirmada');
+    }
+
+    async function enviarResena(e) {
+      e.preventDefault();
+      if (!usuarioActual) return;
+      await fetch('/api/resenas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pelicula_id: peliculaSeleccionada.id,
+          usuario_id: usuarioActual.id,
+          usuario_nombre: usuarioActual.nombre,
+          puntuacion: document.getElementById('rPuntuacion').value,
+          comentario: document.getElementById('rComentario').value
+        })
+      });
+      document.getElementById('rComentario').value = '';
+      await cargarCatalogo();
+      abrirModal(peliculaSeleccionada.id);
+      mostrarToast('Reseña publicada');
+    }
+
+    async function expirarRenta(rentaId, titulo) {
+      await fetch(`/api/rentas/${rentaId}/expirar`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario_id: usuarioActual.id, titulo })
+      });
+      cargarPerfilHibrido();
+      mostrarToast('Renta finalizada');
+    }
+
+    async function crearPelicula(e) {
+      e.preventDefault();
+      if (usuarioActual?.rol !== 'admin') return;
+      const etiquetas = document.getElementById('pEtiquetas').value.split(',').map(s => s.trim()).filter(Boolean);
+      const audio = document.getElementById('pAudio').value.split(',').map(s => s.trim()).filter(Boolean);
+
+      await fetch('/api/peliculas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          titulo: document.getElementById('pTitulo').value,
+          director: document.getElementById('pDirector').value,
+          anio: Number(document.getElementById('pAnio').value),
+          duracion_min: Number(document.getElementById('pDuracion').value),
+          precio_renta: Number(document.getElementById('pPrecio').value),
+          url_portada: document.getElementById('pPortada').value,
+          clasificacion: document.getElementById('pClasificacion').value || 'B',
+          etiquetas,
+          audio
+        })
+      });
+      e.target.reset();
+      await cargarCatalogo();
+      cambiarTab('explorar');
+      mostrarToast('Película agregada');
+    }
+
+    async function eliminarPelicula(id) {
+      if (usuarioActual?.rol !== 'admin') return;
+      if (!confirm('¿Eliminar esta película de Supabase y Firestore?')) return;
+      await fetch(`/api/peliculas/${id}`, { method: 'DELETE' });
+      cargarCatalogo();
+      mostrarToast('Película eliminada');
+    }
+
+    cargarCatalogo();
+    actualizarUIUsuario();
+  </script>
+</body>
+</html>
